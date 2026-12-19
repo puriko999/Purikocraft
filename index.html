@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>鴨仔庫存與收銀</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#f5f6f8;color:#1f2937;font-size:14px;padding-bottom:64px}
+header{position:sticky;top:0;z-index:20;background:#0ea5e9;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}
+header b{font-size:16px}
+.wrap{padding:10px 12px;max-width:720px;margin:0 auto}
+.card{background:#fff;border-radius:12px;padding:10px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card h3{margin:0 0 8px;font-size:14px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.mut{color:#6b7280;font-size:11px}
+input,select,textarea{border:1px solid #d1d5db;border-radius:8px;padding:8px;font-size:14px;background:#fff;color:#1f2937;min-width:0}
+input[type=number]{width:60px;text-align:center}
+.btn{border:0;background:#0ea5e9;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
+.btn.gray{background:#e5e7eb;color:#374151}.btn.red{background:#ef4444}.btn.sm{padding:5px 8px;font-size:12px}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;display:flex;z-index:30;padding:6px 0 max(6px,env(safe-area-inset-bottom))}
+.tabs div{flex:1;text-align:center;font-size:11px;color:#6b7280;padding:2px 0;cursor:pointer}
+.tabs div.on{color:#0ea5e9;font-weight:700}
+.page{display:none}.page.on{display:block}
+.tag{background:#e0f2fe;color:#0369a1;border-radius:6px;padding:1px 6px;font-size:10px}
+.badge{background:#f3e8ff;color:#7e22ce;border-radius:6px;padding:1px 6px;font-size:10px}
+.empty{color:#9ca3af;text-align:center;padding:16px;font-size:13px}
+.prod{border:1px solid #eef0f2;border-radius:10px;padding:8px;margin-bottom:8px;background:#fff}
+.prod>.hd{font-weight:700;margin-bottom:4px}
+.sub{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px dashed #eee}
+.sub .nm{flex:1}
+.prodrow{display:flex;gap:8px;padding:8px;border-bottom:1px solid #f1f3f5;align-items:center}
+.thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#fafafa;flex:0 0 44px;border:1px solid #eee}
+.num{font-weight:700;color:#0ea5e9}
+.warn{background:#fee2e2;color:#b91c1c;border-radius:6px;padding:1px 6px;font-size:10px}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:24px;height:24px;line-height:1;border:1px solid #d1d5db;background:#f9fafb;border-radius:6px;font-size:14px;padding:0}
+.x{border:0;background:none;color:#9ca3af;font-size:16px;cursor:pointer}
+.drop{position:relative}
+.drop ul{position:absolute;z-index:50;left:0;right:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:8px;margin:2px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto;box-shadow:0 4px 10px rgba(0,0,0,.08)}
+.drop ul li{padding:7px 8px;font-size:13px;cursor:pointer;border-bottom:1px solid #f3f4f6}
+.pimg{position:relative;flex:0 0 56px;width:56px;height:56px;border-radius:8px;overflow:hidden;background:#fafafa;cursor:pointer;border:1px solid #e5e7eb}
+.pimg img{width:100%;height:100%;object-fit:cover;display:block}
+.pimg .noimg{display:flex;align-items:center;justify-content:center;height:100%;font-size:22px}
+.pimg .hint{position:absolute;left:0;right:0;bottom:0;font-size:9px;color:#fff;background:rgba(0,0,0,.5);text-align:center;padding:1px 0}
+.pimg:active{border-color:#0ea5e9}
+#toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:99;display:none}
+.stat{display:flex;gap:8px;text-align:center}
+.stat>div{flex:1;background:#f0f9ff;border-radius:10px;padding:8px}
+.stat b{display:block;font-size:18px;color:#0369a1}
+.si{width:40px;height:40px;border-radius:6px;object-fit:cover;background:#fafafa}
+/* 收據 */
+#rcpt{display:none}
+@media print{
+ body>*:not(#rcpt){display:none!important}
+ #rcpt{display:block!important;width:58mm;font-size:11px;font-family:monospace;padding:0}
+ .tabs,header{display:none!important}
+}
+</style></head><body>
+<header><b>🦆 鴨仔舖</b><span class="mut" style="color:#e0f2fe">離線庫存＋收銀</span><span class="grow"></span><span id="clk" style="font-size:11px"></span></header>
+<div class="wrap">
+
+<section class="page on" id="pg-pos">
+  <div class="card">
+    <div class="row"><input class="grow" id="posScan" placeholder="🔍 掃條碼／產品名" autocomplete="off" style="font-size:16px;padding:11px"><button class="btn" onclick="posScanGo()">加入</button></div>
+    <div id="posSr"></div>
+  </div>
+  <div class="card"><h3>🛒 購物車 <span class="mut" id="posCount"></span></h3>
+    <div id="posCart"></div>
+    <div style="border-top:1px dashed #eee;margin-top:8px;padding-top:8px">
+      <div id="posTotalBox" style="margin-bottom:6px"></div>
+      <div class="row"><span class="mut">日期</span><input type="date" id="posDate" style="width:140px" onchange="onPosDateManual()"><span class="mut">活動</span><input id="posEvent" placeholder="(未設定)" readonly style="width:150px;background:#f5f5f5;color:#d6336c;font-weight:600">
+<button class="btn sm gray" onclick="go('opt')">設定</button></div>
+<div class="row" id="posSlotRow" style="margin-top:6px"></div>
+      <div class="row"><span class="mut">實收</span><input type="number" id="posPaid" placeholder="0" oninput="posChange()" style="width:90px">
+        <button class="btn sm gray" onclick="posPaidSet(0)">剛好</button><button class="btn sm gray" onclick="posPaidSet(50)">50</button><button class="btn sm gray" onclick="posPaidSet(100)">100</button><button class="btn sm gray" onclick="posPaidSet(500)">500</button></div>
+      <div class="row" style="margin-top:6px"><span class="mut">應收</span><b id="posDue">HK$0.00</b><span class="grow"></span><span class="mut">找續</span><b id="posChange" style="color:#d6336c">HK$0.00</b></div>
+      <div class="row" style="margin-top:8px"><button class="btn grow" onclick="posCheckout()">✓ 結帳</button><button class="btn gray" onclick="posCart={};renderPosCart()">清空</button></div>
+    </div>
+  </div>
+  <div class="card"><h3>⚡ 快捷產品（點圖片＝加入）</h3><div id="posQuick"></div></div>
+</section>
+
+<section class="page" id="pg-stock">
+  <div class="card">
+    <div class="stat">
+      <div>總庫存<b id="sAll">0</b></div><div>膠箱<b id="sBox">0</b></div><div>格仔櫃<b id="sCab">0</b></div><div>款數<b id="sKind">0</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div class="drop" style="flex:1"><input id="fCat" placeholder="分類篩選" readonly style="width:100%;background:#f9fafb"></div>
+      <input class="grow" id="fKey" placeholder="搜尋產品" oninput="render()">
+    </div>
+  </div>
+  <div id="list"></div>
+  <div class="card">
+    <h3>＋ 新增產品</h3>
+    <div class="row"><div class="drop" style="flex:1"><input id="nName" placeholder="產品名稱" style="width:100%" onfocus="ddShow('nName','names')" oninput="ddFilter('nName','names')"></div>
+      <div class="drop" style="width:110px"><input id="nCat" placeholder="分類" style="width:100%" onfocus="ddShow('nCat','cats')" oninput="ddFilter('nCat','cats')"></div></div>
+    <div class="row" style="margin-top:6px"><input id="nBar" placeholder="條碼(可空)" style="width:110px"><input id="nPrice" type="number" placeholder="單價" step="0.01" style="width:80px"><span class="mut">HK$</span></div>
+    <div id="nSubs"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm gray" onclick="addSubRow()">＋ 增加子產品</button><span class="grow"></span><button class="btn" onclick="addProd()">加入產品</button></div>
+  </div>
+</section>
+
+<section class="page" id="pg-sale">
+  <div class="card">
+    <div class="row"><input type="date" id="slFrom"><span class="mut">至</span><input type="date" id="slTo"></div>
+    <div class="row"><input id="slEv" placeholder="搜尋活動名稱" class="grow" oninput="renderSalePage()">
+      <select id="slCat" onchange="renderSalePage()"><option value="">全部分類</option></select></div>
+    <div class="stat" style="margin-top:8px">
+      <div>銷售額<b id="slAmt">0</b></div><div>件數<b id="slQty">0</b></div><div>筆數<b id="slCnt">0</b></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn sm gray" onclick="exportSales()">匯出CSV</button></div>
+  </div>
+  <div id="saleList"></div>
+</section>
+
+
+
+<section class="page" id="pg-opt">
+  <div class="card"><h3>📅 活動時段設定</h3>
+    <div class="mut" style="margin-bottom:8px">同一日可設多場活動，各自有開始／結束時間。收銀台按「今日＋現在時間」自動選出進行中的活動。</div>
+    <div id="evNew" class="row" style="flex-wrap:wrap;background:#e7f5ff;border-radius:8px;padding:8px;border:1px dashed #339af0">
+      <input type="date" id="evNd" style="width:140px;min-height:40px" title="日期">
+      <input type="time" id="evNs" style="width:100px;min-height:40px" title="開始時間（可留空＝全日）">
+      <span class="mut">-</span>
+      <input type="time" id="evNe" style="width:100px;min-height:40px" title="結束時間（可留空＝全日）">
+      <input id="evNn" class="grow" placeholder="活動名稱" style="min-width:110px;min-height:40px">
+      <button class="btn sm" onclick="commitEv()" style="min-height:40px">✓ 新增活動</button>
+    </div>
+    <div id="evList"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" onclick="addEv()" style="min-height:44px">＋ 新增活動</button><div class="mut" style="font-size:12px;margin-left:8px">輸入後按「✓ 確認新增」才會儲存</div></div>
+  </div>
+  <div class="card"><h3>💾 備份與還原</h3>
+    <div class="mut" style="margin-bottom:8px">資料只存在本機瀏覽器，換機或換瀏覽器前請先匯出備份。</div>
+    <div class="row"><button class="btn" onclick="exportData()">匯出備份</button><button class="btn gray" onclick="byId('imp').click()">匯入備份</button><input type="file" id="imp" accept=".json" style="display:none" onchange="importData(event)"></div>
+  </div>
+  <div class="card"><h3>📌 使用提示</h3>
+    <div class="mut" style="line-height:1.7">
+    • 建議「加至主畫面」，用落似 App，離線可用<br>
+    • 收銀台：掃條碼／搜尋／點圖片皆可加入購物車<br>
+    • 點圖片＝膠箱有貨出膠箱，否則出格仔櫃<br>
+    • 結帳後自動扣庫存；刪除銷售單會自動還原<br>
+    • 分類：新增產品時直接打新名即自動建立<br>
+    • 活動：在「📅活動日期設定」按日期輸入，收銀台自動帶出
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="tabs">
+  <div data-p="pos" class="on" onclick="go('pos')">🛒<br>收銀台</div>
+  <div data-p="stock" onclick="go('stock')">📦<br>庫存</div>
+  <div data-p="sale" onclick="go('sale')">🧾<br>銷售</div>
+  
+  <div data-p="opt" onclick="go('opt')">⚙️<br>資料</div>
+</div>
+<div id="toast"></div>
+<div id="rcpt"></div>
+<script>
+/* ===== 資料層 ===== */
+var KEY='duck_inv_v3', DEF_CATS=['髮飾','飾品','文具','其他'];
+var DB={products:[],sales:[],cats:DEF_CATS.slice(),names:[],subNames:[]};
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function load(){try{var o=JSON.parse(localStorage.getItem(KEY||''));}catch(e){}
+  try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);
+    DB.products=o.products||[];DB.sales=o.sales||[];DB.cats=(o.cats&&o.cats.length)?o.cats:DEF_CATS.slice();
+    DB.names=o.names||[];DB.subNames=o.subNames||[];return}}
+  catch(e){}
+  if(!DB.products.length){seed()}
+ if(!DB.events)DB.events=[];
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('儲存失敗（空間不足？）')}
+}
+function seed(){
+ var p={id:uid(),name:'鴨仔髮夾',cat:'髮飾',barcode:'',price:50,subs:[
+   {id:uid(),name:'一大三小',box:2,grid:0,img:IMG1},
+   {id:uid(),name:'三隻大',box:3,grid:0,img:IMG2}]};
+ DB.products=[p];DB.sales=[];DB.cats=DEF_CATS.slice();DB.events=[];save();
+}
+var IMG1="data:image/jpeg;base64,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", IMG2="data:image/jpeg;base64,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";
+/* ===== 工具 ===== */
+function byId(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
+function money(n){return Number(n||0).toFixed(2)}
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function toast(m){var t=byId('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},1600)}
+function qtyOf(s){return num(s.box)+num(s.grid)}
+function prodOf(id){for(var i=0;i<DB.products.length;i++)if(DB.products[i].id===id)return DB.products[i];return null}
+function subOf(pid,sid){var p=prodOf(pid);if(!p)return null;for(var i=0;i<p.subs.length;i++)if(p.subs[i].id===sid)return p.subs[i];return null}
+function go(p){var ps=document.querySelectorAll('.page');for(var i=0;i<ps.length;i++)ps[i].className='page'+(ps[i].id==='pg-'+p?' on':'');
+ var ts=document.querySelectorAll('.tabs div');for(var j=0;j<ts.length;j++)ts[j].className=(ts[j].getAttribute('data-p')===p?'on':'');
+ if(p==='sale')renderSalePage();if(p==='stock')render();if(p==='pos'){renderPOS();syncPosDate()}if(p==='opt')renderEvList();window.scrollTo(0,0)}
+/* ===== 下拉 ===== */
+var DD={};
+function ddShow(id,key){var inp=byId(id);DD[inp._ddkey=key]=1;ddFilter(id,key)}
+function ddFilter(id,key){
+ var inp=byId(id),box=inp.parentNode,old=box.querySelector('ul');if(old)box.removeChild(old);
+ if(!DD[inp._ddkey||key])return;
+ var arr=(key==='cats')?DB.cats:(key==='events'?DB.events:(key==='names'?DB.names:DB.subNames)),v=(inp.value||'').toLowerCase();
+ arr=arr.filter(function(x){return x&&x.toLowerCase().indexOf(v)>=0}).slice(0,30);
+ if(!arr.length)return;
+ var ul=document.createElement('ul');
+ arr.forEach(function(x){var li=document.createElement('li');li.textContent=x;
+  li.onmousedown=function(e){e.preventDefault();inp.value=x;DD[key]=0;var u=box.querySelector('ul');if(u)box.removeChild(u);inp.dispatchEvent(new Event('change'))};
+  ul.appendChild(li)});
+ box.appendChild(ul);
+}
+document.addEventListener('click',function(e){
+ if(!e.target.closest||!e.target.closest('.drop')){var us=document.querySelectorAll('.drop ul');for(var i=0;i<us.length;i++)us[i].parentNode.removeChild(us[i])}
+});
+function pushList(key,v){v=(v||'').trim();if(!v)return;
+ var arr=(key==='cats')?DB.cats:(key==='events'?DB.events:(key==='names'?DB.names:DB.subNames));
+ if(arr.indexOf(v)<0)arr.push(v)}
+/* ===== 活動時段排期（同一日可多場） ===== */
+function evList(){var a=DB.events;if(!Array.isArray(a)){if(typeof a==='undefined')a=[];else a=[]}
+  var out=[];
+  for(var i=0;i<a.length;i++){var x=a[i];
+    if(typeof x==='string'&&x){out.push({id:'e'+(out.length+1)+Date.now(),d:x,s:'',e:'',n:''})}
+    else if(x&&x.d){out.push({id:x.id||('e'+(out.length+1)+Date.now()),d:x.d,s:x.s||'',e:x.e||'',n:x.n||''})}}
+  return out}
+function saveEv(a){DB.events=(a||[]).map(function(x){return {id:x.id,d:x.d,s:x.s,e:x.e,n:(x.n||'').trim()}});save()}
+function normT(v){v=(v||'').trim().replace('.',':');if(!v)return '';
+  var p=v.split(':');if(p.length<2)return '';
+  var h=parseInt(p[0],10),m=parseInt(p[1],10);
+  if(isNaN(h)||isNaN(m)||h<0||h>23||m<0||m>59)return '';
+  return ('0'+h).slice(-2)+':'+('0'+m).slice(-2)}
+function evInSlot(x,d,t){if(!x||x.d!==d)return false;
+  if(!x.s||!x.e)return true;
+  var a=normT(x.s),b=normT(x.e);if(!a||!b)return true;
+  if(a<=b)return t>=a&&t<=b;
+  return t>=a||t<=b}   /* 跨午夜，如 22:00-02:00 */
+function evName(d){var L=evList();for(var i=0;i<L.length;i++)if(L[i].d===d&&(!L[i].n))return '';
+  for(var i=0;i<L.length;i++)if(L[i].d===d)return L[i].n;return ''}
+function evFor(d,t){var L=evList();
+  for(var i=0;i<L.length;i++)if(evInSlot(L[i],d,t)&&(L[i].n||'').trim())return (L[i].n||'').trim();
+  return ''}
+function evSlotsOf(d){var L=evList(),o=[];for(var i=0;i<L.length;i++)if(L[i].d===d)o.push(L[i]);
+  o.sort(function(a,b){return (a.s||'99')<(b.s||'99')?-1:1});return o}
+function setEvSlot(id,f,v){var L=evList();for(var i=0;i<L.length;i++)if(L[i].id===id){L[i][f]=v;break}
+  saveEv(L);if(f==='n'&&(v||'').trim())pushList('names',v)}
+function delEv(id){saveEv(evList().filter(function(x){return x.id!==id}))}
+function commitEv(){
+  var dEl=byId('evNd'),sEl=byId('evNs'),eEl=byId('evNe'),nEl=byId('evNn');
+  if(!dEl)return;
+  var d=dEl.value||todayStr(),st=normT(sEl.value),en=normT(eEl.value),n=(nEl.value||'').trim();
+  if(!n){toast('請先填寫活動名稱');nEl.focus();return}
+  if(st&&en&&st===en){toast('開始同結束時間唔可以一樣');return}
+  var L=evList();L.push({id:'e'+Date.now(),d:d,s:st,e:en,n:n});saveEv(L);
+  dEl.value=todayStr();sEl.value='';eEl.value='';nEl.value='';
+  renderEvList();syncPosDate();toast('已新增活動：'+n)}
+function initEvNew(){var d=byId('evNd');if(d&&!d.value)d.value=todayStr()}
+function fmtSlot(x){if(!x.s||!x.e)return '全日';return x.s+'–'+x.e}
+function renderEvList(){var box=byId('evList');if(!box)return;
+  var L=evList(),td=todayStr();
+  L.sort(function(a,b){if(a.d!==b.d)return a.d<b.d?-1:1;return (a.s||'99')<(b.s||'99')?-1:1});
+  var rows=L.map(function(x){
+    var cur=(x.d===td&&evInSlot(x,td,hmNow()));
+    return '<div class="row" style="margin-top:6px;flex-wrap:wrap;'+(cur?'background:#fff4f4;border-radius:8px;padding:4px':'')+'">'+
+      '<input type="date" value="'+x.d+'" onchange="setEvSlot(\''+x.id+'\',\'d\',this.value);renderEvList()" style="width:132px">'+
+      '<input type="time" value="'+esc(x.s||'')+'" onchange="setEvSlot(\''+x.id+'\',\'s\',normT(this.value));renderEvList();syncPosDate()" style="width:96px" title="開始時間">'+
+      '<span class="mut">-</span>'+
+      '<input type="time" value="'+esc(x.e||'')+'" onchange="setEvSlot(\''+x.id+'\',\'e\',normT(this.value));renderEvList();syncPosDate()" style="width:96px" title="結束時間">'+
+      '<input class="grow" placeholder="活動名稱" value="'+esc(x.n||'')+'" onchange="setEvSlot(\''+x.id+'\',\'n\',this.value);renderEvList();syncPosDate()" style="min-width:100px">'+
+      (cur?'<span style="color:#d6336c;font-size:12px">進行中</span>':(x.d===td?'<span class="mut" style="font-size:12px">今天</span>':''))+
+      '<button class="x" onclick="delEv(\''+x.id+'\');renderEvList();syncPosDate()">✕</button></div>'}).join('')
+  box.innerHTML=rows.length?rows.join(''):'<div class="mut">尚未設定。喺上面填日期、時間、活動名，按「✓ 新增活動」即可，例如 2026-12-24　10:00–17:00　聖誕市集。</div>';
+  initEvNew()}
+function hmNow(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+var posSlotId='';
+function curSlotLabel(){var L=evList();
+  for(var i=0;i<L.length;i++)if(L[i].id===posSlotId&&L[i].d===posDateVal())return fmtSlot(L[i]);
+  var dv=posDateVal(),t=dv===todayStr()?hmNow():'',L2=evList();
+  for(var i=0;i<L2.length;i++)if(evInSlot(L2[i],dv,t)&&(L2[i].n||'').trim())return fmtSlot(L2[i]);
+  return ''}
+function posDateVal(){var d=byId('posDate');if(!d)return todayStr();
+  if(!d.value||d.dataset&&d.dataset.auto!=='0'){d.value=todayStr();if(d.dataset)d.dataset.auto='1'}
+  return d.value||todayStr()}
+function syncPosDate(){var t=todayStr(),d=byId('posDate');
+  if(d){if(!d.value||d.dataset&&d.dataset.auto!=='0'){d.value=t;if(d.dataset)d.dataset.auto='1'}
+   if(d.value===t&&d.dataset)d.dataset.auto='1'}
+  var dv=d?d.value:t, tm=(dv===t)?hmNow():'';
+  byId('posEvent').value=evFor(dv,tm);renderPosSlots()}
+function onPosDateManual(){var d=byId('posDate');if(d&&d.dataset)d.dataset.auto='0';syncPosDate()}
+function pickSlot(id){var x=null,L=evList();for(var i=0;i<L.length;i++)if(L[i].id===id)x=L[i];
+  if(!x)return;var pd=byId('posDate');if(pd){pd.value=x.d;if(pd.dataset)pd.dataset.auto='0'}
+  posSlotId=(posSlotId===id?'':id);syncPosDate()}
+function renderPosSlots(){var box=byId('posSlotRow');if(!box)return;
+  var dv=posDateVal(),sl=evSlotsOf(dv),cur=evFor(dv,dv===todayStr()?hmNow():'');
+  if(!sl.length){box.innerHTML='<span class="mut" style="font-size:12px">今日未設活動時段，可到「設定」新增</span>';return}
+  box.innerHTML='<span class="mut" style="font-size:12px">時段</span>'+sl.map(function(x){
+    var on=((x.n||'').trim()&&(x.n||'').trim()===cur)||posSlotId===x.id;
+    return '<button class="btn sm '+(on?'':'gray')+'" style="margin-left:4px" onclick="posSlotId=\'\';pickSlot(\''+x.id+'\')">'+
+      esc(fmtSlot(x))+' '+esc(x.n||'(未命名)')+'</button>'}).join('')}
+function fillDD(){byId('slCat').innerHTML='<option value="">全部分類</option>'+DB.cats.map(function(c){return '<option>'+esc(c)+'</option>'}).join('')+
+  '<option value="__other">其他（非上列）</option>';
+ var fc=byId('fCat');fc.setAttribute('list','')}
+/* ===== 庫存頁 ===== */
+var subRows=[];
+function addSubRow(nm,b,c){subRows.push({name:nm||'',box:b==null?0:b,grid:c==null?0:c});renderSubRows()}
+function delSubRow(i){subRows.splice(i,1);renderSubRows()}
+function renderSubRows(){
+ byId('nSubs').innerHTML=subRows.map(function(r,i){
+  return '<div class="row" style="margin-top:6px"><div class="drop" style="flex:1"><input placeholder="子產品名" style="width:100%" value="'+esc(r.name)+'" onfocus="ddShow(this,'+"'subNames'"+')" oninput="ddFilter(this,'+"'subNames'"+');subRows['+i+'].name=this.value"></div>'+
+  '<input type="number" placeholder="膠箱" value="'+r.box+'" onchange="subRows['+i+'].box=num(this.value)" style="width:56px">'+
+  '<input type="number" placeholder="格仔" value="'+r.grid+'" onchange="subRows['+i+'].grid=num(this.value)" style="width:56px">'+
+  '<button class="x" onclick="delSubRow('+i+')">✕</button></div>'}).join('');
+}
+function addProd(){
+ var n=byId('nName').value.trim();if(!n){toast('請填產品名稱');return}
+ var rows=subRows.filter(function(r){return r.name.trim()});
+ if(!rows.length){toast('請至少填一個子產品');return}
+ var cat=byId('nCat').value.trim(),bar=byId('nBar').value.trim(),pr=num(byId('nPrice').value);
+ pushList('names',n);if(cat)pushList('cats',cat);
+ rows.forEach(function(r){pushList('subNames',r.name.trim())});
+ DB.products.push({id:uid(),name:n,cat:cat,barcode:bar,price:pr,
+   subs:rows.map(function(r){return {id:uid(),name:r.name.trim(),box:num(r.box),grid:num(r.grid),img:''}})});
+ save();fillDD();byId('nName').value='';byId('nCat').value='';byId('nBar').value='';byId('nPrice').value='';subRows=[];renderSubRows();render();toast('已加入產品');
+}
+function delProd(id){if(!confirm('確定刪除此產品？'))return;
+ DB.products=DB.products.filter(function(p){return p.id!==id});save();render();renderPOS()}
+function addSub(pid){var p=prodOf(pid);if(!p)return;
+ var n=prompt('新子產品名稱');if(!n||!n.trim())return;
+ p.subs.push({id:uid(),name:n.trim(),box:0,grid:0,img:''});pushList('subNames',n.trim());save();render();renderPOS()}
+function delSub(pid,sid){if(!confirm('刪除這個子產品？'))return;
+ var p=prodOf(pid);if(!p)return;p.subs=p.subs.filter(function(s){return s.id!==sid});save();render();renderPOS()}
+function chgQty(pid,sid,f,d){var s=subOf(pid,sid);if(!s)return;s[f]=Math.max(0,num(s[f])+d);save();render();renderPOS()}
+function setQty(pid,sid,f,v){var s=subOf(pid,sid);if(!s)return;s[f]=Math.max(0,num(v));save();render();renderPOS()}
+function pickImg(pid,sid){var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+ inp.onchange=function(){var f=inp.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){var im=new Image();
+   im.onload=function(){var cv=document.createElement('canvas'),w=Math.min(400,im.width),h=Math.round(im.height*w/im.width);
+    cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);
+    var s=subOf(pid,sid);if(s){s.img=cv.toDataURL('image/jpeg',0.72);save();render();renderPOS();toast('圖片已更新')}};
+   im.src=r.result};
+  r.readAsDataURL(f)};
+ inp.click()}
+function editProd(pid){var p=prodOf(pid);if(!p)return;
+ var n=prompt('產品名稱',p.name);if(n&&n.trim())p.name=n.trim();
+ var c=prompt('分類',p.cat||'');if(c!==null){p.cat=c.trim();if(p.cat)pushList('cats',p.cat)}
+ var b=prompt('條碼',p.barcode||'');if(b!==null)p.barcode=b.trim();
+ var pr=prompt('單價 HK$',p.price);if(pr!==null)p.price=num(pr);
+ save();fillDD();render();renderPOS();toast('已更新')}
+function render(){
+ var fc=(byId('fCat').value||''),key=(byId('fKey').value||'').toLowerCase();
+ var tb=0,tc=0,all=0,kind=0,h='';
+ for(var i=0;i<DB.products.length;i++){var p=DB.products[i];
+  var subs='',pk=0,pb=0,pc=0;
+  for(var j=0;j<p.subs.length;j++){var s=p.subs[j];
+   var q=qtyOf(s);pk+=q;pb+=num(s.box);pc+=num(s.grid);
+   if(fc==='__other'&&DB.cats.indexOf(p.cat||'')>=0)continue;
+   if(fc&&fc!=='__other'&&(p.cat||'')!==fc)continue;
+   if(key&&(p.name+' '+(p.cat||'')+' '+s.name).toLowerCase().indexOf(key)<0)continue;
+   subs+='<div class="sub">'+
+     '<div class="pimg" title="點擊加入購物車" onclick="posQuickAdd(\''+p.id+'\',\''+s.id+'\',\'auto\');toast(\'已加入購物車\')">'+
+       (s.img?'<img src="'+s.img+'">':'<span class="noimg">📷</span>')+'<span class="hint">加入</span></div>'+
+     '<div class="nm grow" style="padding-left:6px">'+esc(s.name)+(q<=0?' <span class="warn">缺貨</span>':'')+
+       '<div class="mut">HK$'+money(p.price)+' ｜ 點擊圖片加入</div></div>'+
+     '<div style="text-align:center"><div class="mut">膠箱</div><div class="qty"><button onclick="chgQty(\''+p.id+'\',\''+s.id+'\',\'box\',-1)">−</button>'+
+       '<input type="number" value="'+num(s.box)+'" onchange="setQty(\''+p.id+'\',\''+s.id+'\',\'box\',this.value)" style="width:44px">'+
+       '<button onclick="chgQty(\''+p.id+'\',\''+s.id+'\',\'box\',1)">＋</button></div></div>'+
+     '<div style="text-align:center"><div class="mut">格仔</div><div class="qty"><button onclick="chgQty(\''+p.id+'\',\''+s.id+'\',\'grid\',-1)">−</button>'+
+       '<input type="number" value="'+num(s.grid)+'" onchange="setQty(\''+p.id+'\',\''+s.id+'\',\'grid\',this.value)" style="width:44px">'+
+       '<button onclick="chgQty(\''+p.id+'\',\''+s.id+'\',\'grid\',1)">＋</button></div></div>'+
+     '<button class="x" onclick="delSub(\''+p.id+'\',\''+s.id+'\')">✕</button></div>';
+  }
+  all+=pk;tb+=pb;tc+=pc;if(pk>0)kind++;
+  if(!subs)continue;
+  h+='<div class="prod"><div class="hd">'+esc(p.name)+(p.cat?' <span class="tag">'+esc(p.cat)+'</span>':'')+
+   (p.barcode?' <span class="badge">#'+esc(p.barcode)+'</span>':'')+
+   ' <span class="mut">存'+pk+'</span><span class="grow"></span>'+
+   '<button class="btn sm gray" onclick="pickImg(\''+p.id+'\',\''+(p.subs[0]?p.subs[0].id:'')+'\')">圖</button>'+
+   '<button class="btn sm gray" onclick="editProd(\''+p.id+'\')">改</button>'+
+   '<button class="btn sm gray" onclick="delProd(\''+p.id+'\')">刪</button></div>';
+  for(var j=0;j<p.subs.length;j++){var s=p.subs[j];
+   h+='<div class="sub" style="padding:6px 0">'+
+    '<div class="pimg" title="點擊加入（膠箱優先）" onclick="posQuickAdd(\''+p.id+'\',\''+s.id+'\',\'auto\')">'+
+     (s.img?'<img src="'+s.img+'" alt="">':'<span class="noimg">📷</span>')+'<span class="hint">點擊加入</span></div>'+
+    '<div class="grow">'+esc(p.name)+(s.name?' · '+esc(s.name):'')+'<div class="mut">存'+qtyOf(s)+' · HK$'+money(p.price)+'</div></div>'+
+    '<button class="btn sm" onclick="posQuickAdd(\''+p.id+'\',\''+s.id+'\',\'box\')">膠箱+1</button>'+
+    '<button class="btn sm gray" onclick="posQuickAdd(\''+p.id+'\',\''+s.id+'\',\'grid\')">格+1</button></div>';
+  }}
+ byId('posQuick').innerHTML=h||'<div class="empty">尚無產品，請先到庫存頁新增</div>';
+ renderPosCart();
+}
+function posAutoField(sid){
+ for(var i=0;i<DB.products.length;i++){var pp=DB.products[i];
+  for(var j=0;j<pp.subs.length;j++){var sb=pp.subs[j];
+   if(sb.id===sid){if(num(sb.box)>0)return 'box';if(num(sb.grid)>0)return 'grid';return ''}}}
+ return 'box';
+}
+function posQuickAdd(pid,sid,f){
+ var k=pid+'|'+sid,c=posCart[k]||{box:0,grid:0};
+ if(f==='auto'){var a=posAutoField(sid);if(!a){toast('此產品已無庫存');return}f=a}
+ c[f]=num(c[f])+1;posCart[k]=c;renderPosCart();
+}
+function posScanGo(){
+ var v=(byId('posScan').value||'').trim();if(!v){toast('請輸入或掃描');return}
+ var lv=v.toLowerCase();
+ for(var i=0;i<DB.products.length;i++){var p=DB.products[i];
+  if(p.barcode&&p.barcode.toLowerCase()===lv){
+   if(!p.subs.length){toast('此產品無子產品');return}
+   posQuickAdd(p.id,p.subs[0].id,'auto');byId('posScan').value='';toast('已加：'+p.name);return}}
+ var hit=null,hs=null;
+ for(var j=0;j<DB.products.length;j++){var pp=DB.products[j];
+  for(var m=0;m<pp.subs.length;m++){
+   if((pp.name+' '+pp.subs[m].name).toLowerCase().indexOf(lv)>=0){hit=pp;hs=pp.subs[m];break}}
+  if(hit)break}
+ if(hit){posQuickAdd(hit.id,hs.id,'auto');byId('posScan').value='';toast('已加：'+hit.name+' '+hs.name)}
+ else toast('找不到：'+v);
+}
+byId('posScan').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();posScanGo()}});
+function renderPosCart(){
+ var h='',n=0,amt=0;
+ for(var k in posCart){if(!posCart.hasOwnProperty(k))continue;
+  var pp=k.split('|'),pr=prodOf(pp[0]),s=subOf(pp[0],pp[1]);
+  if(!pr||!s)continue;
+  var c=posCart[k],q=num(c.box)+num(c.grid);
+  if(q<=0){delete posCart[k];continue}
+  n+=q;amt+=q*num(pr.price);
+  var st=qtyOf(s);
+  h+='<div class="sub"><div class="nm">'+esc(pr.name)+' · '+esc(s.name)+(q>st?' <span class="warn">超存</span>':'')+
+   '<div class="mut">HK$'+money(pr.price)+' ｜ 存'+st+'</div></div>'+
+   '<div><div class="mut" style="text-align:center">膠箱</div><div class="qty"><button onclick="posCartChg(\''+k+'\',\'box\',-1)">−</button>'+
+   '<input type="number" min="0" value="'+num(c.box)+'" onchange="posCartSet(\''+k+'\',\'box\',this.value)">'+
+   '<button onclick="posCartChg(\''+k+'\',\'box\',1)">＋</button></div></div>'+
+   '<div><div class="mut" style="text-align:center">格仔</div><div class="qty"><button onclick="posCartChg(\''+k+'\',\'grid\',-1)">−</button>'+
+   '<input type="number" min="0" value="'+num(c.grid)+'" onchange="posCartSet(\''+k+'\',\'grid\',this.value)">'+
+   '<button onclick="posCartChg(\''+k+'\',\'grid\',1)">＋</button></div></div>'+
+   '<button class="x" onclick="delete posCart[\''+k+'\'];renderPosCart()">✕</button></div>';
+ }
+ byId('posCart').innerHTML=h||'<div class="empty">購物車是空的</div>';
+ byId('posCount').textContent=n?('共 '+n+' 件'):'';
+ byId('posTotalBox').innerHTML=n?('合計 <b style="color:#d6336c">'+n+'</b> 件 ｜ HK$'+money(amt)):'';
+ byId('posDue').textContent='HK$'+money(amt);
+ posChange();
+}
+function posCartChg(k,f,d){var c=posCart[k]||{box:0,grid:0};c[f]=Math.max(0,num(c[f])+d);posCart[k]=c;renderPosCart()}
+function posCartSet(k,f,v){var c=posCart[k]||{box:0,grid:0};c[f]=Math.max(0,num(v));posCart[k]=c;renderPosCart()}
+function posDue(){var n=0;for(var k in posCart){if(posCart.hasOwnProperty(k)){var pr=prodOf(k.split('|')[0]);if(pr)n+=(num(posCart[k].box)+num(posCart[k].grid))*num(pr.price)}}return n}
+function posChange(){var d=posDue(),p=num(byId('posPaid').value);
+ byId('posChange').textContent='HK$'+money(Math.max(0,p-d))}
+function posPaidSet(v){if(!v)v=posDue();byId('posPaid').value=money(v);posChange()}
+function posCheckout(){
+ var items=[],n=0;
+ for(var k in posCart){if(!posCart.hasOwnProperty(k))continue;
+  var pp=k.split('|'),pr=prodOf(pp[0]),s=subOf(pp[0],pp[1]);
+  if(!pr||!s)continue;var c=posCart[k],q=num(c.box)+num(c.grid);
+  if(q<=0)continue;
+  if(q>qtyOf(s)){if(!confirm('「'+pr.name+' '+s.name+'」存'+qtyOf(s)+'，賣'+q+'，庫存不足仍要結帳？'))return}
+  items.push({pid:pp[0],sid:pp[1],name:pr.name,sub:s.name,box:num(c.box),grid:num(c.grid),price:num(pr.price)});
+  n+=q}
+ if(!n){toast('購物車是空的');return}
+ var due=posDue(),paid=num(byId('posPaid').value);
+ var sale={id:uid(),ts:new Date().toISOString(),date:byId('posDate').value||todayStr(),event:(function(){var L=evList();for(var i=0;i<L.length;i++)if(L[i].id===posSlotId&&L[i].d===posDateVal())return L[i].n||'';return evFor(posDateVal(),posDateVal()===todayStr()?hmNow():'')})(),slot:curSlotLabel(),items:items,qty:n,amt:due,paid:paid,change:Math.max(0,paid-due)};
+ for(var i=0;i<items.length;i++){var it=items[i],sb=subOf(it.pid,it.sid);
+  if(sb){sb.box=Math.max(0,num(sb.box)-it.box);sb.grid=Math.max(0,num(sb.grid)-it.grid)}}
+ DB.sales.unshift(sale);save();
+ posCart={};byId('posPaid').value='';renderPosCart();render();renderPOS();fillDD();
+ toast('結帳成功 HK$'+money(due));
+ printRcpt(sale);
+}
+function delSale(id){if(!confirm('刪除此單並把庫存加回？'))return;
+ var s=null;for(var i=0;i<DB.sales.length;i++)if(DB.sales[i].id===id)s=DB.sales[i];
+ if(!s)return;
+ for(var j=0;j<s.items.length;j++){var it=s.items[j],sb=subOf(it.pid,it.sid);
+  if(sb){sb.box=num(sb.box)+num(it.box);sb.grid=num(sb.grid)+num(it.grid)}}
+ DB.sales=DB.sales.filter(function(x){return x.id!==id});save();render();renderSalePage();renderPOS();toast('已還原庫存')}
+/* ===== 收據 ===== */
+function printRcpt(s){
+ var h='<div style="text-align:center">🦆 鴨仔舖<br>'+s.date+(s.event?'<br>'+esc(s.event)+(s.slot?' '+esc(s.slot):''):'')+'</div><hr style="border:dashed #999;border-width:1px 0 0">';
+ for(var i=0;i<s.items.length;i++){var it=s.items[i];
+  var q=it.box+it.grid;
+  h+=it.name+' '+it.sub+' x'+q+'<br>'+(it.box?' 膠箱'+it.box+' ':'')+(it.grid?'格仔'+it.grid+' ':'')+'@'+money(it.price)+'<br>'}
+ h+='<hr style="border:dashed #999;border-width:1px 0 0">合計 '+s.qty+' 件<br>應收 HK$'+money(s.amt)+'<br>實收 HK$'+money(s.paid)+'<br>找續 HK$'+money(s.change)+'<br><div style="text-align:center;margin-top:6px">謝謝惠顧</div>';
+ byId('rcpt').innerHTML=h;
+ setTimeout(function(){window.print()},200);
+}
+/* ===== 銷售記錄頁 ===== */
+function renderSalePage(){
+ var f=byId('slFrom').value,t=byId('slTo').value,c=byId('slCat').value,ev=byId('slEv').value.trim(),h='',A=0,Q=0,C=0;
+ if(!f){var d=new Date();d.setDate(d.getDate()-30);f=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);byId('slFrom').value=f}
+ if(!t)t=todayStr();
+ for(var i=0;i<DB.sales.length;i++){var s=DB.sales[i];
+  if(s.date<f||s.date>t)continue;
+  var ok=!c||c==='__other'?true:false;
+  if(c&&c!=='__other'){ok=false;for(var k=0;k<s.items.length;k++){var pp=prodOf(s.items[k].pid);if(pp&&(pp.cat||'')===c)ok=true}}
+  if(c==='__other'){ok=false;for(var k2=0;k2<s.items.length;k2++){var pp2=prodOf(s.items[k2].pid);if(pp2&&DB.cats.indexOf(pp2.cat||'')<0)ok=true}}
+  if(!ok)continue;
+  if(ev&&(s.event||'').toLowerCase().indexOf(ev.toLowerCase())<0)continue;
+  C++;A+=num(s.amt);Q+=num(s.qty);
+  var its='';for(var j=0;j<s.items.length;j++){var it=s.items[j];
+   its+='<div class="mut">'+esc(it.name)+' · '+esc(it.sub)+' ×'+(num(it.box)+num(it.grid))+
+    (it.box?'（膠'+it.box+'）':'')+(it.grid?'（格'+it.grid+'）':'')+' @'+money(it.price)+'</div>'}
+  h+='<div class="prod"><div class="hd">'+s.date+(s.slot?' <span class="tag">'+esc(s.slot)+'</span>':'')+' <span class="tag">'+s.qty+'件</span> <b>HK$'+money(s.amt)+'</b>'+
+   '<span class="grow"></span><button class="btn sm gray" onclick="delSale(\''+s.id+'\')">刪</button></div>'+its+'</div>';
+ }
+ byId('slAmt').textContent=money(A);byId('slQty').textContent=Q;byId('slCnt').textContent=C;
+ byId('saleList').innerHTML=h||'<div class="empty">這段時間沒有銷售</div>';
+}
+function exportSales(){
+ var rows=[['日期','活動','時段','時間','產品','子產品','膠箱','格仔櫃','單價','小計']];
+ DB.sales.forEach(function(s){var d=new Date(s.ts);
+  s.items.forEach(function(it){rows.push([s.date,s.event||'',s.slot||'',d.toLocaleTimeString('zh-HK',{hour12:false}),it.name,it.sub,it.box,it.grid,it.price,(num(it.box)+num(it.grid))*num(it.price)])});
+ });
+ dl(rows,'銷售明細_'+todayStr()+'.csv')}
+/* ===== 活動 ===== */
+/* ===== 啟動 ===== */
+load();if(!('events' in DB)||typeof DB.events==='undefined')DB.events=[];if(!Array.isArray(DB.events))DB.events=[];
+fillDD();addSubRow();render();renderPosCart();syncPosDate();renderEvList();
+var _dk=todayStr(),_hm=hmNow();setInterval(function(){if(todayStr()!==_dk){_dk=todayStr();posSlotId='';syncPosDate();renderEvList();toast('已自動更新為新的一天：'+_dk)}else{var _h=hmNow();if(_h!==_hm){_hm=_h;syncPosDate();renderEvList()}}},60000);
+setInterval(function(){var d=new Date();byId('clk').textContent=d.getHours()+':'+('0'+d.getMinutes()).slice(-2)},30000);
+byId('clk').textContent=new Date().getHours()+':'+('0'+new Date().getMinutes()).slice(-2);</script></body></html>
