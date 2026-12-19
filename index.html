@@ -8,6 +8,9 @@ body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-
 header{position:sticky;top:0;z-index:20;background:#0ea5e9;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}
 header b{font-size:16px}
 .wrap{padding:10px 12px;max-width:720px;margin:0 auto}
+.subtabs{display:flex;gap:4px;background:#eef1f4;padding:4px;border-radius:10px;margin-bottom:10px;position:sticky;top:0;z-index:5}
+.subtabs div{flex:1;text-align:center;padding:9px 4px;border-radius:8px;font-size:13px;font-weight:600;color:#666;cursor:pointer;min-height:40px;line-height:22px}
+.subtabs div.on{background:#fff;color:#1864ab;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .card{background:#fff;border-radius:12px;padding:10px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .card h3{margin:0 0 8px;font-size:14px}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -69,7 +72,7 @@ input[type=number]{width:60px;text-align:center}
     <div style="border-top:1px dashed #eee;margin-top:8px;padding-top:8px">
       <div id="posTotalBox" style="margin-bottom:6px"></div>
       <div class="row"><span class="mut">日期</span><input type="date" id="posDate" style="width:140px" onchange="onPosDateManual()"><span class="mut">活動</span><input id="posEvent" placeholder="(未設定)" readonly style="width:150px;background:#f5f5f5;color:#d6336c;font-weight:600">
-<button class="btn sm gray" onclick="go('opt')">設定</button></div>
+<button class="btn sm gray" onclick="go('opt','ev')">設定</button></div>
 <div class="row" id="posSlotRow" style="margin-top:6px"></div>
       <div class="row"><span class="mut">實收</span><input type="number" id="posPaid" placeholder="0" oninput="posChange()" style="width:90px">
         <button class="btn sm gray" onclick="posPaidSet(0)">剛好</button><button class="btn sm gray" onclick="posPaidSet(50)">50</button><button class="btn sm gray" onclick="posPaidSet(100)">100</button><button class="btn sm gray" onclick="posPaidSet(500)">500</button></div>
@@ -119,19 +122,43 @@ input[type=number]{width:60px;text-align:center}
 
 
 <section class="page" id="pg-opt">
-  <div class="card"><h3>📅 活動時段設定</h3>
-    <div class="mut" style="margin-bottom:8px">同一日可設多場活動，各自有開始／結束時間。收銀台按「今日＋現在時間」自動選出進行中的活動。</div>
+  <div class="subtabs" id="optTabs">
+    <div data-s="cat" class="on" onclick="optTab('cat')">🏷️ 分類</div>
+    <div data-s="ev" onclick="optTab('ev')">📅 活動</div>
+    <div data-s="bak" onclick="optTab('bak')">💾 備份</div>
+  </div>
+
+  <div data-opt="cat">
+  <div class="card"><h3>🏷️ 產品分類列表</h3>
+    <div class="mut" style="margin-bottom:8px">分類用於新增產品同篩選。新增後即時出現在下拉選單。</div>
+    <div id="catNew" class="row" style="flex-wrap:wrap;background:#fff4e6;border-radius:8px;padding:8px;border:1px dashed #ff922b">
+      <input id="catNn" class="grow" placeholder="分類名稱（例如 食品）" style="min-width:120px;min-height:40px">
+      <button class="btn sm" onclick="commitCat()" style="min-height:40px">✓ 新增分類</button>
+    </div>
+    <div id="catList"></div>
+    <div class="mut" style="font-size:12px;margin-top:6px">直接在上面打名按「✓ 新增分類」即儲存；可點名稱直接改名，右側「🗑 刪除」。</div>
+  </div>
+  </div>
+
+  <div data-opt="ev" style="display:none">
+  <div class="card"><h3>📅 活動列表</h3>
+    <div class="mut" style="margin-bottom:8px">同一日可設多場活動；活動橫跨多日就填「開始日期 至 結束日期」。時間留空＝全日活動。收銀台按「今日＋現在時間」自動選出進行中的活動。</div>
     <div id="evNew" class="row" style="flex-wrap:wrap;background:#e7f5ff;border-radius:8px;padding:8px;border:1px dashed #339af0">
-      <input type="date" id="evNd" style="width:140px;min-height:40px" title="日期">
+      <input type="date" id="evNd" style="width:130px;min-height:40px" title="開始日期">
+      <span class="mut" title="活動橫跨多日就填結束日期；單日活動同開始日期一樣">至</span>
+      <input type="date" id="evNe2" style="width:130px;min-height:40px" title="結束日期（單日同開始日期一樣）">
       <input type="time" id="evNs" style="width:100px;min-height:40px" title="開始時間（可留空＝全日）">
       <span class="mut">-</span>
       <input type="time" id="evNe" style="width:100px;min-height:40px" title="結束時間（可留空＝全日）">
-      <input id="evNn" class="grow" placeholder="活動名稱" style="min-width:110px;min-height:40px">
+      <input id="evNn" class="grow" placeholder="活動名稱（例如 聖誕市集）" style="min-width:110px;min-height:40px">
       <button class="btn sm" onclick="commitEv()" style="min-height:40px">✓ 新增活動</button>
     </div>
     <div id="evList"></div>
-    <div class="row" style="margin-top:8px"><button class="btn" onclick="addEv()" style="min-height:44px">＋ 新增活動</button><div class="mut" style="font-size:12px;margin-left:8px">輸入後按「✓ 確認新增」才會儲存</div></div>
+    <div class="mut" style="font-size:12px;margin-top:6px">直接在上面填好，按「✓ 新增活動」即儲存；下面列出全部活動，每行可直接改日期時間同名稱，右側「🗑 刪除」。已過期活動會自動排到最底，保留唔會自動清走。</div>
   </div>
+  </div>
+
+  <div data-opt="bak" style="display:none">
   <div class="card"><h3>💾 備份與還原</h3>
     <div class="mut" style="margin-bottom:8px">資料只存在本機瀏覽器，換機或換瀏覽器前請先匯出備份。</div>
     <div class="row"><button class="btn" onclick="exportData()">匯出備份</button><button class="btn gray" onclick="byId('imp').click()">匯入備份</button><input type="file" id="imp" accept=".json" style="display:none" onchange="importData(event)"></div>
@@ -142,9 +169,10 @@ input[type=number]{width:60px;text-align:center}
     • 收銀台：掃條碼／搜尋／點圖片皆可加入購物車<br>
     • 點圖片＝膠箱有貨出膠箱，否則出格仔櫃<br>
     • 結帳後自動扣庫存；刪除銷售單會自動還原<br>
-    • 分類：新增產品時直接打新名即自動建立<br>
-    • 活動：在「📅活動日期設定」按日期輸入，收銀台自動帶出
+    • 分類：「⚙️資料」→「🏷️分類」子頁新增／改名／刪除<br>
+    • 活動：「⚙️資料」→「📅活動」子頁按日期時段設定
     </div>
+  </div>
   </div>
 </section>
 </div>
@@ -154,7 +182,7 @@ input[type=number]{width:60px;text-align:center}
   <div data-p="stock" onclick="go('stock')">📦<br>庫存</div>
   <div data-p="sale" onclick="go('sale')">🧾<br>銷售</div>
   
-  <div data-p="opt" onclick="go('opt')">⚙️<br>資料</div>
+  <div data-p="opt" onclick="go('opt','ev')">⚙️<br>資料</div>
 </div>
 <div id="toast"></div>
 <div id="rcpt"></div>
@@ -169,7 +197,7 @@ function load(){try{var o=JSON.parse(localStorage.getItem(KEY||''));}catch(e){}
     DB.names=o.names||[];DB.subNames=o.subNames||[];return}}
   catch(e){}
   if(!DB.products.length){seed()}
- if(!DB.events)DB.events=[];
+  save();
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('儲存失敗（空間不足？）')}
 }
@@ -190,9 +218,59 @@ function toast(m){var t=byId('toast');t.textContent=m;t.style.display='block';cl
 function qtyOf(s){return num(s.box)+num(s.grid)}
 function prodOf(id){for(var i=0;i<DB.products.length;i++)if(DB.products[i].id===id)return DB.products[i];return null}
 function subOf(pid,sid){var p=prodOf(pid);if(!p)return null;for(var i=0;i<p.subs.length;i++)if(p.subs[i].id===sid)return p.subs[i];return null}
-function go(p){var ps=document.querySelectorAll('.page');for(var i=0;i<ps.length;i++)ps[i].className='page'+(ps[i].id==='pg-'+p?' on':'');
+var OPT_TAB='cat';
+function optTab(s){
+  OPT_TAB=s;
+  try{
+    document.querySelectorAll('#optTabs div').forEach(function(d){d.classList.toggle('on',d.dataset.s===s)});
+    document.querySelectorAll('[data-opt]').forEach(function(d){d.style.display=(d.dataset.opt===s?'':'none')});
+  }catch(e){}
+  if(s==='ev'){try{renderEvList()}catch(e){}}
+  if(s==='cat'){try{renderCatList()}catch(e){}}
+}
+function go(p,sub){var ps=document.querySelectorAll('.page');for(var i=0;i<ps.length;i++)ps[i].className='page'+(ps[i].id==='pg-'+p?' on':'');
  var ts=document.querySelectorAll('.tabs div');for(var j=0;j<ts.length;j++)ts[j].className=(ts[j].getAttribute('data-p')===p?'on':'');
- if(p==='sale')renderSalePage();if(p==='stock')render();if(p==='pos'){renderPOS();syncPosDate()}if(p==='opt')renderEvList();window.scrollTo(0,0)}
+ if(p==='sale')renderSalePage();if(p==='stock')render();if(p==='pos'){renderPOS();syncPosDate()}if(p==='opt'){var t=(typeof _optTabTarget!=='undefined'&&_optTabTarget)?_optTabTarget:(sub||'cat');_optTabTarget='';optTab(t)}else if(p){document.querySelectorAll('[data-opt]').forEach(function(d){d.style.display=(d.dataset.opt==='cat'?'':'none')});document.querySelectorAll('#optTabs div').forEach(function(d){d.classList.toggle('on',d.dataset.s==='cat')});OPT_TAB='cat'}window.scrollTo(0,0)}
+
+/* ===== 分類管理 ===== */
+function catUsed(c){var n=0;for(var i=0;i<DB.products.length;i++)if((DB.products[i].cat||'')===c)n++;return n}
+function commitCat(){
+  var el=byId('catNn');if(!el)return;
+  var n=(el.value||'').trim();
+  if(!n){toast('請先填寫分類名稱');el.focus();return}
+  for(var i=0;i<DB.cats.length;i++)if(DB.cats[i]===n){toast('分類「'+n+'」已存在');return}
+  DB.cats.push(n);save();el.value='';renderCatList();fillDD();toast('已新增分類「'+n+'」')
+}
+function renameCat(oldN){
+  var n=prompt('修改分類名稱',oldN);if(n===null)return;n=n.trim();
+  if(!n){toast('名稱唔可以空');return}
+  if(n===oldN)return;
+  for(var i=0;i<DB.cats.length;i++)if(DB.cats[i]===n){toast('分類「'+n+'」已存在');return}
+  DB.cats[DB.cats.indexOf(oldN)]=n;
+  for(var j=0;j<DB.products.length;j++)if((DB.products[j].cat||'')===oldN)DB.products[j].cat=n;
+  save();renderCatList();render();fillDD();toast('已改名為「'+n+'」，產品已同步')
+}
+function delCat(c){
+  var n=catUsed(c);
+  var msg='確定刪除分類「'+c+'」？';
+  if(n>0)msg+='\n\n現有 '+n+' 個產品用緊呢個分類，刪除後佢哋會變成「未分類」（產品唔會刪）。';
+  if(!confirm(msg))return;
+  DB.cats=DB.cats.filter(function(x){return x!==c});
+  for(var j=0;j<DB.products.length;j++)if((DB.products[j].cat||'')===c)DB.products[j].cat='';
+  save();renderCatList();render();fillDD();toast('已刪除分類「'+c+'」')
+}
+function renderCatList(){
+  var box=byId('catList');if(!box)return;
+  if(!DB.cats.length){box.innerHTML='<div class="mut" style="padding:10px 0">尚無分類，請在上面新增。</div>';return}
+  box.innerHTML=DB.cats.map(function(c){
+    var n=catUsed(c);
+    return '<div class="row" style="align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #f1f3f5">'
+      +'<span style="flex:1;cursor:pointer" onclick="renameCat(\''+esc(c).replace(/'/g,"")+'\')">'+esc(c)+'</span>'
+      +'<span class="mut" style="font-size:12px">'+(n?n+' 項':'未使用')+'</span>'
+      +'<button class="btn sm gray" onclick="renameCat(\''+esc(c).replace(/'/g,"")+'\')">改名</button>'
+      +'<button class="btn sm" style="background:#ffe3e3;color:#e03131" onclick="delCat(\''+esc(c).replace(/'/g,"")+'\')">🗑 刪除</button></div>'
+  }).join('')
+}
 /* ===== 下拉 ===== */
 var DD={};
 function ddShow(id,key){var inp=byId(id);DD[inp._ddkey=key]=1;ddFilter(id,key)}
@@ -219,54 +297,69 @@ function evList(){var a=DB.events;if(!Array.isArray(a)){if(typeof a==='undefined
   var out=[];
   for(var i=0;i<a.length;i++){var x=a[i];
     if(typeof x==='string'&&x){out.push({id:'e'+(out.length+1)+Date.now(),d:x,s:'',e:'',n:''})}
-    else if(x&&x.d){out.push({id:x.id||('e'+(out.length+1)+Date.now()),d:x.d,s:x.s||'',e:x.e||'',n:x.n||''})}}
+    else if(x&&x.d){out.push({id:x.id||('e'+(out.length+1)+Date.now()),d:x.d,s:x.s||'',ed:x.ed||'',e:x.e||'',n:x.n||''})}}
+  for(var j=0;j<out.length;j++){if(!out[j].ed)out[j].ed=out[j].d}
   return out}
-function saveEv(a){DB.events=(a||[]).map(function(x){return {id:x.id,d:x.d,s:x.s,e:x.e,n:(x.n||'').trim()}});save()}
+function saveEv(a){DB.events=(a||[]).map(function(x){return {id:x.id,d:x.d,ed:(x.ed||x.d||''),s:x.s,e:x.e,n:(x.n||'').trim()}});save()}
 function normT(v){v=(v||'').trim().replace('.',':');if(!v)return '';
   var p=v.split(':');if(p.length<2)return '';
   var h=parseInt(p[0],10),m=parseInt(p[1],10);
   if(isNaN(h)||isNaN(m)||h<0||h>23||m<0||m>59)return '';
   return ('0'+h).slice(-2)+':'+('0'+m).slice(-2)}
-function evInSlot(x,d,t){if(!x||x.d!==d)return false;
+function evInSlot(x,d,t){if(!x||!x.d)return false;var _e=x.ed||x.d;if(d<x.d||d>_e)return false;
   if(!x.s||!x.e)return true;
   var a=normT(x.s),b=normT(x.e);if(!a||!b)return true;
   if(a<=b)return t>=a&&t<=b;
   return t>=a||t<=b}   /* 跨午夜，如 22:00-02:00 */
-function evName(d){var L=evList();for(var i=0;i<L.length;i++)if(L[i].d===d&&(!L[i].n))return '';
-  for(var i=0;i<L.length;i++)if(L[i].d===d)return L[i].n;return ''}
+function evName(d){var L=evList();for(var i=0;i<L.length;i++)if(d>=L[i].d&&d<=(L[i].ed||L[i].d)&&(!L[i].n))return '';
+  for(var i=0;i<L.length;i++)if(d>=L[i].d&&d<=(L[i].ed||L[i].d))return L[i].n;return ''}
 function evFor(d,t){var L=evList();
   for(var i=0;i<L.length;i++)if(evInSlot(L[i],d,t)&&(L[i].n||'').trim())return (L[i].n||'').trim();
   return ''}
-function evSlotsOf(d){var L=evList(),o=[];for(var i=0;i<L.length;i++)if(L[i].d===d)o.push(L[i]);
+function evSlotsOf(d){var L=evList(),o=[];for(var i=0;i<L.length;i++)if(d>=L[i].d&&d<=(L[i].ed||L[i].d))o.push(L[i]);
   o.sort(function(a,b){return (a.s||'99')<(b.s||'99')?-1:1});return o}
 function setEvSlot(id,f,v){var L=evList();for(var i=0;i<L.length;i++)if(L[i].id===id){L[i][f]=v;break}
   saveEv(L);if(f==='n'&&(v||'').trim())pushList('names',v)}
-function delEv(id){saveEv(evList().filter(function(x){return x.id!==id}))}
+function delEv(id){var L=evList(),t=null;for(var i=0;i<L.length;i++)if(L[i].id===id)t=L[i];
+  if(!confirm('確定刪除活動「'+(t?(t.n||'(未命名)'):'')+'」？\n'+(t?t.d+' '+(t.s&&t.e?t.s+'–'+t.e:'全日'):'')+'\n\n已記錄嘅銷售唔會受影響。'))return;
+  saveEv(L.filter(function(x){return x.id!==id}));renderEvList();syncPosDate();toast('已刪除活動')}
+function delEvDay(d){var L=evList(),n=0;for(var i=0;i<L.length;i++)if(d>=L[i].d&&d<=(L[i].ed||L[i].d))n++;
+  if(!n){toast('該日冇活動');return}
+  if(!confirm('確定刪除 '+d+' 嘅全部 '+n+' 場活動？\n\n已記錄嘅銷售唔會受影響。'))return;
+  saveEv(L.filter(function(x){return !(d>=x.d&&d<=(x.ed||x.d))}));renderEvList();syncPosDate();toast('已刪除 '+n+' 場活動')}
 function commitEv(){
   var dEl=byId('evNd'),sEl=byId('evNs'),eEl=byId('evNe'),nEl=byId('evNn');
   if(!dEl)return;
-  var d=dEl.value||todayStr(),st=normT(sEl.value),en=normT(eEl.value),n=(nEl.value||'').trim();
+  var d=dEl.value||todayStr(),de=(byId('evNe2')?byId('evNe2').value:d)||d,st=normT(sEl.value),en=normT(eEl.value),n=(nEl.value||'').trim();
   if(!n){toast('請先填寫活動名稱');nEl.focus();return}
+  if(de<d){toast('結束日期唔可以早過開始日期');return}
   if(st&&en&&st===en){toast('開始同結束時間唔可以一樣');return}
-  var L=evList();L.push({id:'e'+Date.now(),d:d,s:st,e:en,n:n});saveEv(L);
-  dEl.value=todayStr();sEl.value='';eEl.value='';nEl.value='';
+  var L=evList();L.push({id:'e'+Date.now(),d:d,ed:de,s:st,e:en,n:n});saveEv(L);
+  dEl.value=todayStr();if(byId('evNe2'))byId('evNe2').value=d;sEl.value='';eEl.value='';nEl.value='';
   renderEvList();syncPosDate();toast('已新增活動：'+n)}
-function initEvNew(){var d=byId('evNd');if(d&&!d.value)d.value=todayStr()}
-function fmtSlot(x){if(!x.s||!x.e)return '全日';return x.s+'–'+x.e}
+function initEvNew(){var d=byId('evNd'),e=byId('evNe2');if(d&&!d.value)d.value=todayStr();if(e&&!e.value)e.value=(d&&d.value)||todayStr()}
+function fmtSlot(x){if(!x)return '';var r=(x.d||'')+((x.ed&&x.ed!==x.d)?'~'+x.ed:'');if(!x.s||!x.e)return r?(r+' 全日'):'全日';return r+' '+x.s+'–'+x.e}
 function renderEvList(){var box=byId('evList');if(!box)return;
   var L=evList(),td=todayStr();
-  L.sort(function(a,b){if(a.d!==b.d)return a.d<b.d?-1:1;return (a.s||'99')<(b.s||'99')?-1:1});
+  L.sort(function(a,b){
+    var ae=a.ed||a.d,be=b.ed||b.d,ao=ae<td,bo=be<td;
+    if(ao!==bo)return ao?1:-1;              // 已過期排最後
+    if(ao)return ae<be?1:-1;                // 過期嘅：最近嘅喺前
+    if(a.d!==b.d)return a.d<b.d?-1:1;       // 未過期：由近至遠
+    return (a.s||'99')<(b.s||'99')?-1:1;});
   var rows=L.map(function(x){
     var cur=(x.d===td&&evInSlot(x,td,hmNow()));
     return '<div class="row" style="margin-top:6px;flex-wrap:wrap;'+(cur?'background:#fff4f4;border-radius:8px;padding:4px':'')+'">'+
-      '<input type="date" value="'+x.d+'" onchange="setEvSlot(\''+x.id+'\',\'d\',this.value);renderEvList()" style="width:132px">'+
+      '<input type="date" value="'+x.d+'" onchange="setEvSlot(\''+x.id+'\',\'d\',this.value);renderEvList();syncPosDate()" style="width:128px" title="開始日期">'+
+      '<span class="mut" title="橫跨多日就填結束日期">至</span>'+
+      '<input type="date" value="'+esc(x.ed||x.d)+'" onchange="setEvSlot(\''+x.id+'\',\'ed\',this.value);renderEvList();syncPosDate()" style="width:128px" title="結束日期（單日同開始日期一樣）">'+
       '<input type="time" value="'+esc(x.s||'')+'" onchange="setEvSlot(\''+x.id+'\',\'s\',normT(this.value));renderEvList();syncPosDate()" style="width:96px" title="開始時間">'+
       '<span class="mut">-</span>'+
       '<input type="time" value="'+esc(x.e||'')+'" onchange="setEvSlot(\''+x.id+'\',\'e\',normT(this.value));renderEvList();syncPosDate()" style="width:96px" title="結束時間">'+
       '<input class="grow" placeholder="活動名稱" value="'+esc(x.n||'')+'" onchange="setEvSlot(\''+x.id+'\',\'n\',this.value);renderEvList();syncPosDate()" style="min-width:100px">'+
-      (cur?'<span style="color:#d6336c;font-size:12px">進行中</span>':(x.d===td?'<span class="mut" style="font-size:12px">今天</span>':''))+
-      '<button class="x" onclick="delEv(\''+x.id+'\');renderEvList();syncPosDate()">✕</button></div>'}).join('')
-  box.innerHTML=rows.length?rows.join(''):'<div class="mut">尚未設定。喺上面填日期、時間、活動名，按「✓ 新增活動」即可，例如 2026-12-24　10:00–17:00　聖誕市集。</div>';
+      (cur?'<span style="color:#d6336c;font-size:12px">進行中</span>':(x.d===td?'<span class="mut" style="font-size:12px">'+((x.ed||x.d)!==td?'今日起':'今天')+'</span>':''))+
+      '<button class="btn sm" onclick="delEv(\''+x.id+'\')" style="min-height:36px;background:#fff0f0;color:#d6336c;border:1px solid #f5c2c7">🗑 刪除</button></div>'}).join('')
+  box.innerHTML=(rows.length?rows.join(''):'<div class="mut">尚未設定。喺上面填日期（多日活動填結束日期）、時間、活動名，按「✓ 新增活動」即可，例如 2026-12-25 至 2026-12-26　時間留空＝全日　Rainbow Gala。</div>');
   initEvNew()}
 function hmNow(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 var posSlotId='';
@@ -507,7 +600,6 @@ function exportSales(){
  });
  dl(rows,'銷售明細_'+todayStr()+'.csv')}
 /* ===== 活動 ===== */
-/* ===== 啟動 ===== */
 load();if(!('events' in DB)||typeof DB.events==='undefined')DB.events=[];if(!Array.isArray(DB.events))DB.events=[];
 fillDD();addSubRow();render();renderPosCart();syncPosDate();renderEvList();
 var _dk=todayStr(),_hm=hmNow();setInterval(function(){if(todayStr()!==_dk){_dk=todayStr();posSlotId='';syncPosDate();renderEvList();toast('已自動更新為新的一天：'+_dk)}else{var _h=hmNow();if(_h!==_hm){_hm=_h;syncPosDate();renderEvList()}}},60000);
